@@ -21,7 +21,7 @@ Launcher de Minecraft para Linux e Windows, com o ECLIPSE Client incluído.
 
 Um pacote para Minecraft 26.2 (Fabric), instalado pelo card na tela de versões: mods de desempenho e um mod próprio com HUD, HUD de PvP
 e tela inicial. `Shift` direito abre o menu. É uma instância comum, então dá para adicionar e remover mods à vontade.
-O código está em [`eclipse-client`](eclipse-client).
+O client é um programa à parte, que só acompanha o launcher, e o código dele não é aberto.
 
 ## Instalar
 
@@ -54,6 +54,6 @@ ninja -C build
 
 O launcher é distribuído sob a [GPL-3.0](LICENSE), como o Prism Launcher e o MultiMC, de onde ele vem. Veja [COPYING.md](COPYING.md).
 A fonte Nunito usa a [SIL Open Font License](launcher/resources/aura/OFL.txt).
-O ECLIPSE Client ainda não tem uma licença definida.
+O ECLIPSE Client não faz parte do launcher e não está sob essa licença.
 
 Minecraft é da Mojang AB. Este projeto não é afiliado a ela.

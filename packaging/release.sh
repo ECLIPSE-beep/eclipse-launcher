@@ -26,8 +26,8 @@ if [ "$dry" != "--dry-run" ]; then
 fi
 
 echo "== Client"
-JAVA_HOME="$jdk" GRADLE_USER_HOME="$tools/gradle-home" "$gradle" -p eclipse-client --console=plain -q build
-python3 eclipse-client/pack/make_mrpack.py eclipse-client/dist/eclipse-client.mrpack
+JAVA_HOME="$jdk" GRADLE_USER_HOME="$tools/gradle-home" "$gradle" -p "$base/eclipse-client" --console=plain -q build
+python3 "$base/eclipse-client/pack/make_mrpack.py" "$base/eclipse-client/dist/eclipse-client.mrpack"
 
 echo "== Launcher"
 echo "$version" > ECLIPSE_VERSION
@@ -60,16 +60,16 @@ linuxdeploy-x86_64.AppImage --appdir "$app" --deploy-deps-only="$plugins/iconeng
 cp --remove-destination packaging/AppRun "$app/AppRun"
 appimagetool-x86_64.AppImage --no-appstream "$app" "$dist/$name.AppImage" >>"$dist/appimage.log" 2>&1
 
-echo "== Codigo-fonte do launcher (GPL-3.0) e client"
+echo "== Codigo-fonte do launcher (GPL-3.0)"
 if [ "$dry" != "--dry-run" ] && [ -n "$(git status --porcelain)" ]; then
     git commit -q -am "Release $version"
 fi
 source="eclipse-launcher-$version-source"
-git archive --prefix="$source/" -o "$dist/source.tar" HEAD -- . ':(exclude)eclipse-client'
+git archive --prefix="$source/" -o "$dist/source.tar" HEAD
 git -C libraries/libnbtplusplus archive --prefix="$source/libraries/libnbtplusplus/" -o "$dist/libnbt.tar" HEAD
 tar -Af "$dist/source.tar" "$dist/libnbt.tar"
 gzip -c "$dist/source.tar" > "$dist/$source.tar.gz"
-cp eclipse-client/dist/eclipse-client.mrpack "$dist/eclipse-client-$version.mrpack"
+cp "$base/eclipse-client/dist/eclipse-client.mrpack" "$dist/eclipse-client-$version.mrpack"
 (cd "$dist" && sha256sum "$name.tar.gz" "$name.AppImage" "$source.tar.gz" "eclipse-client-$version.mrpack" > SHA256SUMS && cat SHA256SUMS)
 
 if [ "$dry" = "--dry-run" ]; then

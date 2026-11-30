@@ -1267,7 +1267,7 @@ set(ECLIPSE_UPDATE_URL "https://api.github.com/repositories/1477160152/releases/
 configure_file(ui/aura/AuraVersion.h.in "${CMAKE_CURRENT_BINARY_DIR}/AuraVersion.h" @ONLY)
 
 # The ECLIPSE Client is a program of its own, which is only delivered next to the launcher
-set(ECLIPSE_CLIENT_PACK "${CMAKE_SOURCE_DIR}/eclipse-client/dist/eclipse-client.mrpack")
+set(ECLIPSE_CLIENT_PACK "${CMAKE_SOURCE_DIR}/../eclipse-client/dist/eclipse-client.mrpack" CACHE FILEPATH "Pack of the ECLIPSE Client, if it should be delivered")
 if(EXISTS "${ECLIPSE_CLIENT_PACK}")
     configure_file("${ECLIPSE_CLIENT_PACK}" "${CMAKE_BINARY_DIR}/jars/eclipse-client.mrpack" COPYONLY)
     install(FILES "${ECLIPSE_CLIENT_PACK}" DESTINATION "${JARS_DEST_DIR}")
