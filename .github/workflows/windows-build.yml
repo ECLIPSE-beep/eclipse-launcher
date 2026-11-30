@@ -1,0 +1,104 @@
+
+name: ECLIPSE Launcher - Windows x64
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows x64 (MSVC)
+    runs-on: windows-2022
+
+    env:
+      VCPKG_DEFAULT_TRIPLET: x64-windows
+      VCPKG_DISABLE_METRICS: 1
+
+    steps:
+      # 1. Baixar o código e os submodulos
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      # 2. Configurar MSVC 2022 x64
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # 3. Instalar Qt 6.12 para MSVC
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.12.0
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtnetworkauth qt5compat qtsvg qtimageformats
+          cache: true
+
+      # 4. Instalar Java 17
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 5. Verificar ferramentas
+      - name: Check build tools
+        shell: pwsh
+        run: |
+          cmake --version
+          ninja --version
+          java -version
+          cl
+
+      # 6. Inicializar vcpkg
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          .\cmake\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+
+      # 7. Configurar CMake
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake --preset default -DBUILD_TESTING=OFF
+
+      # 8. Compilar somente Release Windows x64
+      - name: Build Release
+        shell: pwsh
+        run: |
+          cmake --build --preset default --config Release --parallel 2
+
+      # 9. Verificar executável
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path "build/eclipse-launcher.exe")) {
+            Write-Host "Executável não encontrado!"
+            Get-ChildItem build -Recurse -Filter *.exe
+            exit 1
+          }
+
+          Write-Host "Compilação concluída!"
+          Get-Item build/eclipse-launcher.exe
+
+      # 10. Disponibilizar executável
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ECLIPSE-Windows-x64-Release
+          path: build/eclipse-launcher.exe
+          if-no-files-found: error
+          retention-days: 14
