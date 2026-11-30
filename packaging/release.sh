@@ -60,6 +60,15 @@ linuxdeploy-x86_64.AppImage --appdir "$app" --deploy-deps-only="$plugins/iconeng
 cp --remove-destination packaging/AppRun "$app/AppRun"
 appimagetool-x86_64.AppImage --no-appstream "$app" "$dist/$name.AppImage" >>"$dist/appimage.log" 2>&1
 
+windows=""
+if [ -x "$tools/win/d.sh" ]; then
+    echo "== Windows"
+    "$tools/win/d.sh" sh -c 'sh /w/conf.sh && sh /w/make.sh' >"$dist/windows.log" 2>&1
+    "$tools/win/d.sh" bash /src/packaging/pack-windows.sh "$version" >>"$dist/windows.log" 2>&1
+    cp "$tools/win/work/pkg-$version/out/"* "$dist/"
+    windows="eclipse-launcher-$version-windows-x86_64-Setup.exe eclipse-launcher-$version-windows-x86_64-portable.zip"
+fi
+
 echo "== Codigo-fonte do launcher (GPL-3.0)"
 if [ "$dry" != "--dry-run" ] && [ -n "$(git status --porcelain)" ]; then
     git commit -q -am "Release $version"
@@ -70,7 +79,7 @@ git -C libraries/libnbtplusplus archive --prefix="$source/libraries/libnbtpluspl
 tar -Af "$dist/source.tar" "$dist/libnbt.tar"
 gzip -c "$dist/source.tar" > "$dist/$source.tar.gz"
 cp "$base/eclipse-client/dist/eclipse-client.mrpack" "$dist/eclipse-client-$version.mrpack"
-(cd "$dist" && sha256sum "$name.tar.gz" "$name.AppImage" "$source.tar.gz" "eclipse-client-$version.mrpack" > SHA256SUMS && cat SHA256SUMS)
+(cd "$dist" && sha256sum "$name.tar.gz" "$name.AppImage" "$source.tar.gz" "eclipse-client-$version.mrpack" $windows > SHA256SUMS && cat SHA256SUMS)
 
 if [ "$dry" = "--dry-run" ]; then
     echo "Nada foi publicado. Os arquivos estao em $dist"
@@ -79,4 +88,4 @@ fi
 git push origin master
 cd "$dist"
 gh release create "v$version" -R "$repo" --title "ECLIPSE Launcher $version" --notes "$notes" \
-    "$name.tar.gz" "$name.AppImage" "$source.tar.gz" "eclipse-client-$version.mrpack" SHA256SUMS
+    "$name.tar.gz" "$name.AppImage" "$source.tar.gz" "eclipse-client-$version.mrpack" $windows SHA256SUMS
