@@ -32,7 +32,7 @@ python3 eclipse-client/pack/make_mrpack.py eclipse-client/dist/eclipse-client.mr
 echo "== Launcher"
 echo "$version" > ECLIPSE_VERSION
 # Nada do que ficou guardado na pasta de compilacao pode ir para uma versao publicada
-cmake -S . -B "$build" -U ECLIPSE_UPDATE_URL -U Launcher_NEWS_RSS_URL -U Launcher_NEWS_OPEN_URL -DLauncher_APP_BINARY_NAME=eclipse-launcher >/dev/null
+cmake -S . -B "$build" -U ECLIPSE_UPDATE_URL -U Launcher_NEWS_RSS_URL -U Launcher_NEWS_OPEN_URL -U Launcher_BUG_TRACKER_URL -DLauncher_APP_BINARY_NAME=eclipse-launcher >/dev/null
 ninja -C "$build" -j3
 mkdir -p "$dist/$name"
 cmake --install "$build" --strip --prefix "$dist/$name" >/dev/null
@@ -76,7 +76,7 @@ if [ "$dry" = "--dry-run" ]; then
     echo "Nada foi publicado. Os arquivos estao em $dist"
     exit 0
 fi
-git push
+git push origin master
 cd "$dist"
 gh release create "v$version" -R "$repo" --title "ECLIPSE Launcher $version" --notes "$notes" \
     "$name.tar.gz" "$name.AppImage" "$source.tar.gz" "eclipse-client-$version.mrpack" SHA256SUMS
