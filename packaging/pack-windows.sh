@@ -22,7 +22,8 @@ while [ $again = 1 ]; do
   for f in $(find $i -name '*.exe' -o -name '*.dll'); do
     for d in $(deps $f); do
       [ -e $i/$d ] && continue
-      for s in $Q/bin /work/llvm-mingw/x86_64-w64-mingw32/bin /work/msys/clang64/bin; do
+      # A libc++ do compilador primeiro: a do Qt e mais velha, e a do MSYS2 tem outro conteudo
+      for s in /work/llvm-mingw/x86_64-w64-mingw32/bin $Q/bin /work/msys/clang64/bin; do
         if [ -e $s/$d ]; then cp $s/$d $i/; again=1; break; fi
       done
       [ -e $i/$d ] || echo "$d" >> $p/sistema.txt
@@ -30,6 +31,8 @@ while [ $again = 1 ]; do
   done
 done
 sort -u $p/sistema.txt > $p/s2; echo "DLLs do sistema:"; tr '\n' ' ' < $p/s2; echo
+# O Wine abre mesmo com funcao faltando, o Windows nao
+python3 -I /src/packaging/check-imports.py $i llvm-objdump
 cp /src/program_info/eclipselauncher.ico $p/program_info/
 cp /src/COPYING.md $i/LICENSE.md
 cd $i && makensis -V2 -NOCD $B/program_info/win_install.nsi
