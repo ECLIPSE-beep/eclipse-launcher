@@ -46,6 +46,7 @@
 
 #include "minecraft/auth/MinecraftAccount.h"
 
+class AuraShell;
 class EditableLabel;
 class LaunchController;
 class NewsChecker;
@@ -210,10 +211,6 @@ class MainWindow : public QMainWindow {
 
     void globalSettingsClosed();
 
-    void setStatusBarVisibility(bool);
-
-    void lockToolbars(bool);
-
 #ifndef Q_OS_MACOS
     void keyReleaseEvent(QKeyEvent* event) override;
 #endif
@@ -222,6 +219,8 @@ class MainWindow : public QMainWindow {
 
    private:
     void retranslateUi();
+    void createShell();
+    void updateNews();
 
     void updateInstanceToolBarOrientation(Qt::Orientation orientation);
 
@@ -241,6 +240,7 @@ class MainWindow : public QMainWindow {
    private:
     Ui::MainWindow* ui;
     // these are managed by Qt's memory management model!
+    AuraShell* m_shell = nullptr;
     InstanceView* view = nullptr;
     InstanceProxyModel* proxymodel = nullptr;
     QToolButton* newsLabel = nullptr;

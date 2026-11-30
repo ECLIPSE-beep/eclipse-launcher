@@ -1,0 +1,69 @@
+name: Windows
+
+# Only when started by hand, or by packaging/release.sh
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, like 1.2.3
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: ./.github/actions/setup-dependencies
+        with:
+          build-type: Release
+          artifact-name: Windows-MSVC
+          vcvars-arch: amd64
+          qt-version: 6.11.2
+
+      - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "$VERSION" > ECLIPSE_VERSION
+          cmake --preset default -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET" -D BUILD_TESTING=OFF -D ENABLE_LTO=OFF
+          cmake --build --preset default --config Release
+
+      - name: Package
+        env:
+          VERSION: ${{ inputs.version }}
+          NSCURL_SHA256: aee6c4be3cb6455858e9c1ee4b3afe0db9960fa03fe99ccdedc28390d57ccbb0
+        run: |
+          name="eclipse-launcher-$VERSION-windows-x86_64"
+          cmake --install build --config Release
+          find install -type f | sort
+
+          curl -fsSL -o NScurl.zip https://github.com/negrutiu/nsis-nscurl/releases/download/v24.9.26.122/NScurl.zip
+          echo "$NSCURL_SHA256  NScurl.zip" | sha256sum -c
+          mkdir NSISPlugins
+          7z x -oNSISPlugins/NScurl NScurl.zip > /dev/null
+          (cd install && makensis -NOCD ../build/program_info/win_install.nsi)
+
+          cmake --install build --config Release --component portable
+          mkdir out
+          mv EclipseLauncher-Setup.exe "out/$name-Setup.exe"
+          (cd install && 7z a -tzip "../out/$name-portable.zip" . > /dev/null)
+          ls -la out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: out/*
+          retention-days: 3
+          if-no-files-found: error

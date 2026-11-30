@@ -1,0 +1,3 @@
+#!/bin/sh
+# Not a link: the launcher looks for its files from where it was started
+exec "$(dirname "$(readlink -f "$0")")/usr/bin/eclipse-launcher" "$@"

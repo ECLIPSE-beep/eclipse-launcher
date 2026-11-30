@@ -804,6 +804,30 @@ SET(LAUNCHER_SOURCES
     logs/AnonymizeLog.h
 
     # GUI - windows
+    ui/aura/AuraModBrowser.cpp
+    ui/aura/AuraModBrowser.h
+    ui/aura/AuraModsPage.cpp
+    ui/aura/AuraModsPage.h
+    ui/aura/AuraClient.cpp
+    ui/aura/AuraClient.h
+    ui/aura/AuraLinks.h
+    ui/aura/AuraOverlay.cpp
+    ui/aura/AuraOverlay.h
+    ui/aura/AuraServers.cpp
+    ui/aura/AuraServers.h
+    ui/aura/AuraServersPage.cpp
+    ui/aura/AuraServersPage.h
+    ui/aura/AuraSettingsPage.cpp
+    ui/aura/AuraSettingsPage.h
+    ui/aura/AuraShell.cpp
+    ui/aura/AuraShell.h
+    ui/aura/AuraSkinsPage.cpp
+    ui/aura/AuraSkinsPage.h
+    ui/aura/AuraStyle.h
+    ui/aura/AuraUpdater.cpp
+    ui/aura/AuraUpdater.h
+    ui/aura/AuraWidgets.cpp
+    ui/aura/AuraWidgets.h
     ui/MainWindow.h
     ui/MainWindow.cpp
     ui/InstanceWindow.h
@@ -848,6 +872,11 @@ SET(LAUNCHER_SOURCES
     ui/themes/BrightTheme.h
     ui/themes/CustomTheme.cpp
     ui/themes/CustomTheme.h
+    ui/themes/AuraAppStyle.h
+    ui/themes/AuraColors.cpp
+    ui/themes/AuraColors.h
+    ui/themes/AuraTheme.cpp
+    ui/themes/AuraTheme.h
     ui/themes/DarkTheme.cpp
     ui/themes/DarkTheme.h
     ui/themes/ITheme.cpp
@@ -1189,6 +1218,7 @@ if(WIN32)
 endif()
 
 qt_add_resources(LAUNCHER_RESOURCES
+    resources/aura/aura.qrc
     resources/backgrounds/backgrounds.qrc
     resources/multimc/multimc.qrc
     resources/pe_dark/pe_dark.qrc
@@ -1224,7 +1254,24 @@ endif()
 
 # Add executable
 add_library(Launcher_logic STATIC ${LOGIC_SOURCES} ${LAUNCHER_SOURCES} ${LAUNCHER_RESOURCES})
+# The Aura pages rearrange widgets of these forms
+set_target_properties(Launcher_logic PROPERTIES AUTOUIC_SEARCH_PATHS
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/pages/instance;${CMAKE_CURRENT_SOURCE_DIR}/ui/dialogs/skins;${CMAKE_CURRENT_SOURCE_DIR}/ui/pages/modplatform"
+)
 target_include_directories(Launcher_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# Version of the ECLIPSE Launcher, and where it looks for newer ones
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/ECLIPSE_VERSION")
+file(STRINGS "${CMAKE_SOURCE_DIR}/ECLIPSE_VERSION" ECLIPSE_VERSION LIMIT_COUNT 1)
+set(ECLIPSE_UPDATE_URL "https://api.github.com/repositories/1477160152/releases/latest" CACHE STRING "URL of the latest release. The ID of the repository stays the same when it or its owner is renamed.")
+configure_file(ui/aura/AuraVersion.h.in "${CMAKE_CURRENT_BINARY_DIR}/AuraVersion.h" @ONLY)
+
+# The ECLIPSE Client is a program of its own, which is only delivered next to the launcher
+set(ECLIPSE_CLIENT_PACK "${CMAKE_SOURCE_DIR}/eclipse-client/dist/eclipse-client.mrpack")
+if(EXISTS "${ECLIPSE_CLIENT_PACK}")
+    configure_file("${ECLIPSE_CLIENT_PACK}" "${CMAKE_BINARY_DIR}/jars/eclipse-client.mrpack" COPYONLY)
+    install(FILES "${ECLIPSE_CLIENT_PACK}" DESTINATION "${JARS_DEST_DIR}")
+endif()
 target_compile_definitions(Launcher_logic PUBLIC LAUNCHER_APPLICATION)
 
 if(${Launcher_USE_PCH})

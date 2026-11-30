@@ -81,6 +81,8 @@ class ResourcePage : public QWidget, public BasePage {
     auto getDialog() const -> const ResourceDownloadDialog* { return m_parentDialog; }
     auto getModel() const -> ResourceModel* { return m_model; }
 
+    Ui::ResourcePage* ui() const { return m_ui; }
+
     bool inProjectMode() const { return m_projectMode; }
 
    protected:

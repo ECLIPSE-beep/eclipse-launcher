@@ -27,6 +27,8 @@
 #include <QStyleFactory>
 #include "Result.h"
 #include "ui/themes/BrightTheme.h"
+#include "ui/themes/AuraColors.h"
+#include "ui/themes/AuraTheme.h"
 #include "ui/themes/CatPack.h"
 #include "ui/themes/CustomTheme.h"
 #include "ui/themes/DarkTheme.h"
@@ -143,6 +145,10 @@ void ThemeManager::initializeWidgets()
 {
     themeDebugLog() << "<> Initializing Widget Themes";
     themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<SystemTheme>(m_defaultStyle, m_defaultPalette, true));
+    themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<AuraTheme>());
+#ifdef Q_OS_LINUX
+    themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<NoctaliaTheme>());
+#endif
     auto darkThemeId = addTheme(std::make_unique<DarkTheme>());
     themeDebugLog() << "Loading Built-in Theme:" << darkThemeId;
     themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<BrightTheme>());
@@ -268,7 +274,15 @@ void ThemeManager::setApplicationTheme(const QString& name, bool initial)
     if (themeIter != m_themes.end()) {
         auto& theme = themeIter->second;
         themeDebugLog() << "applying theme" << theme->name();
+        static const auto s_defaultFont = QApplication::font();
+        QApplication::setFont(s_defaultFont);
+        AuraColors::instance().load(name == NoctaliaTheme::ID);
         theme->apply(initial);
+        // Noctalia can be light or dark, and the flat icons would not be visible on one of them
+        const auto icons = APPLICATION->settings()->get("AuraIconTheme").toString();
+        if ((name == "aura" || name == NoctaliaTheme::ID) && (icons == "flat" || icons == "flat_white")) {
+            setIconTheme(AuraColors::scheme().window.lightness() < 128 ? "flat_white" : "flat");
+        }
         setTitlebarColorOfAllWindowsOnMac(qApp->palette().window().color());
 
         m_logColors = theme->logColorScheme();
@@ -280,9 +294,9 @@ void ThemeManager::setApplicationTheme(const QString& name, bool initial)
 void ThemeManager::applyCurrentlySelectedTheme(bool initial)
 {
     auto* settings = APPLICATION->settings();
-    setIconTheme(settings->get("IconTheme").toString());
+    setIconTheme(settings->get("AuraIconTheme").toString());
     themeDebugLog() << "<> Icon theme set.";
-    auto applicationTheme = settings->get("ApplicationTheme").toString();
+    auto applicationTheme = settings->get("AuraApplicationTheme").toString();
     if (applicationTheme == "") {
         applicationTheme = m_defaultStyle;
     }

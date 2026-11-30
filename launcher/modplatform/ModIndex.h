@@ -317,6 +317,10 @@ struct IndexedPack {
 
     ResourceType resourceType = ResourceType::Unknown;
 
+    // Newest first, for display only
+    QStringList gameVersions;
+    QStringList categories;
+
     // For internal use, not provided by APIs
     bool isVersionSelected(int index) const
     {

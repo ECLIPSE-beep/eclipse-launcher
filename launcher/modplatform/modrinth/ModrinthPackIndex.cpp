@@ -161,6 +161,15 @@ Result<> loadIndexedPack(ModPlatform::IndexedPack& pack, const QJsonObject& obj)
         pack.side = ModPlatform::SideType::ClientSide;
     }
 
+    // Search results and projects name these differently
+    const auto gameVersions = (obj.contains("project_id") ? obj["versions"] : obj["game_versions"]).toArray();
+    for (const auto& version : gameVersions) {
+        pack.gameVersions.prepend(version.toString());
+    }
+    for (const auto& category : (obj.contains("display_categories") ? obj["display_categories"] : obj["categories"]).toArray()) {
+        pack.categories.append(category.toString());
+    }
+
     // Modrinth can have more data than what's provided by the basic search :)
     pack.extraDataLoaded = false;
     return loadExtraPackData(pack, obj);

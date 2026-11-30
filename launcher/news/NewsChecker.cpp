@@ -52,7 +52,7 @@ void NewsChecker::reloadNews()
         return;
     }
 
-    m_entry = APPLICATION->metacache()->resolveEntry("feed", "feed.xml");
+    m_entry = APPLICATION->metacache()->resolveEntry("feed", "eclipse-news.xml");
 
     qDebug() << "Reloading news.";
 

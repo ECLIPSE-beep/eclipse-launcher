@@ -194,6 +194,11 @@ void ModFolderPage::downloadMods()
     connect(this, &QObject::destroyed, m_downloadDialog, &QDialog::close);
     connect(m_downloadDialog, &QDialog::finished, this, &ModFolderPage::downloadDialogFinished);
 
+    showDownloadDialog();
+}
+
+void ModFolderPage::showDownloadDialog()
+{
     m_downloadDialog->open();
 }
 

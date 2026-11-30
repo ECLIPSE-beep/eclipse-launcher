@@ -74,6 +74,9 @@ class ModFolderPage : public ExternalResourcesPage {
     void changeModVersion();
 
    protected:
+    /// Takes ownership of the dialog until it is finished
+    virtual void showDownloadDialog();
+
     ModFolderModel* m_model;
     QPointer<ResourceDownload::ResourceDownloadDialog> m_downloadDialog;
 };

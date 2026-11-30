@@ -49,6 +49,9 @@ class NewsEntry : public QObject {
 
     //! URL to the post.
     QString link;
+
+    //! When it was posted, as in the feed.
+    QString updated;
 };
 
 using NewsEntryPtr = std::shared_ptr<NewsEntry>;

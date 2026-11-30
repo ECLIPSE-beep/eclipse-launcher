@@ -1,0 +1,15 @@
+ECLIPSE Launcher (Linux x86_64)
+
+Instalar:   ./install.sh      (so para o seu usuario, sem senha)
+Remover:    ~/.local/opt/eclipse-launcher/uninstall.sh
+
+Precisa do Qt 6 do sistema, numa versao igual ou mais nova que 6.12.
+No Arch/CachyOS:
+  sudo pacman -S --needed qt6-base qt6-svg qt6-networkauth qt6-5compat qt6-imageformats cmark libarchive qrencode tomlplusplus
+
+Dados: se existir ~/.local/share/PrismLauncher, usa as instancias e contas de la, com um arquivo de
+configuracao proprio (eclipse-launcher.cfg). Para separar tudo, crie a pasta antes do primeiro uso:
+  mkdir -p ~/.local/share/EclipseLauncher
+ou defina ECLIPSELAUNCHER_DATA_DIR.
+
+Baseado no Prism Launcher (GPL-3.0, veja LICENSE.md). Nao e feito nem apoiado pelo projeto Prism Launcher.

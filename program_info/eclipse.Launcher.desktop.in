@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=@Launcher_DisplayName@
+Comment=Play Minecraft
+Comment[pt_BR]=Jogue Minecraft
+Type=Application
+Terminal=false
+Exec=@Launcher_APP_BINARY_NAME@
+StartupNotify=true
+Icon=@Launcher_AppID@
+Categories=Game;ActionGame;AdventureGame;Simulation;
+Keywords=game;minecraft;mc;eclipse;
+StartupWMClass=@Launcher_AppID@

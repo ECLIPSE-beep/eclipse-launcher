@@ -51,6 +51,19 @@ Result<> loadIndexedPack(ModPlatform::IndexedPack& pack, const QJsonObject& obj)
         }
     }
 
+    for (const auto& file : obj["latestFilesIndexes"].toArray()) {
+        const auto version = file.toObject()["gameVersion"].toString();
+        if (!version.isEmpty() && !pack.gameVersions.contains(version)) {
+            pack.gameVersions.append(version);
+        }
+    }
+    for (const auto& category : obj["categories"].toArray()) {
+        const auto name = category.toObject()["name"].toString();
+        if (!name.isEmpty() && !pack.categories.contains(name)) {
+            pack.categories.append(name);
+        }
+    }
+
     pack.resourceType = FlameAPI::getResourceType(obj["classId"].toInt(0));
     pack.extraDataLoaded = false;
 

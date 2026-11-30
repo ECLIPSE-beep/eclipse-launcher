@@ -293,6 +293,8 @@ void ResourceModel::loadEntry(const QModelIndex& entry)
             project->versions = std::move(old.versions);
             project->versionsLoaded = old.versionsLoaded;
             project->authors = std::move(old.authors);
+            project->gameVersions = std::move(old.gameVersions);
+            project->categories = std::move(old.categories);
             if (!s_runningModels.constFind(this).value()) {
                 return;
             }

@@ -299,6 +299,14 @@ QImage generateChessboardImage(int width, int height, int tileSize, QColor baseC
 
 void SkinOpenGLWindow::generateBackgroundTexture(int width, int height, int tileSize)
 {
+    delete m_backgroundTexture;
+    m_backgroundDirty = false;
+    if (!m_backgroundImage.isNull()) {
+        m_backgroundTexture = new QOpenGLTexture(m_backgroundImage.mirrored(), QOpenGLTexture::DontGenerateMipMaps);
+        m_backgroundTexture->setMinificationFilter(QOpenGLTexture::Linear);
+        m_backgroundTexture->setMagnificationFilter(QOpenGLTexture::Linear);
+        return;
+    }
     m_backgroundTexture = new QOpenGLTexture(generateChessboardImage(width, height, tileSize, m_baseColor));
     m_backgroundTexture->setMinificationFilter(QOpenGLTexture::Nearest);
     m_backgroundTexture->setMagnificationFilter(QOpenGLTexture::Nearest);
@@ -308,6 +316,9 @@ void SkinOpenGLWindow::renderBackground()
 {
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);  // Disable depth buffer writing
+    if (m_backgroundDirty) {
+        generateBackgroundTexture(32, 32, 1);
+    }
     m_backgroundTexture->bind();
     m_backgroundProgram->setUniformValue("texture", 0);
     m_background->draw(m_backgroundProgram);
@@ -323,6 +334,13 @@ void SkinOpenGLWindow::wheelEvent(QWheelEvent* event)
     m_distance -= delta * 0.01f;          // Adjust sensitivity factor
     m_distance = qMax(16.f, m_distance);  // Clamp distance
     update();                             // Trigger a repaint
+}
+void SkinOpenGLWindow::setBackground(const QImage& image)
+{
+    m_backgroundImage = image;
+    // The texture can only be made while painting
+    m_backgroundDirty = true;
+    update();
 }
 void SkinOpenGLWindow::setElytraVisible(bool visible)
 {

@@ -405,6 +405,15 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         dataPath = foo.absolutePath();
         adjustedBy = "Persistent data path";
 
+#ifdef Q_OS_LINUX
+        // Use the instances and accounts of an installed Prism Launcher. The settings are still separate, they have their own file.
+        const auto prismData = FS::PathCombine(dataPath, "..", "PrismLauncher");
+        if (!QDir(dataPath).exists() && QDir(prismData).exists()) {
+            dataPath = QDir(prismData).canonicalPath();
+            adjustedBy = "Prism Launcher data path";
+        }
+#endif
+
 #ifndef Q_OS_MACOS
         if (auto portableUserData = FS::PathCombine(m_rootPath, "UserData"); QDir(portableUserData).exists()) {
             dataPath = portableUserData;
@@ -641,11 +650,12 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
     // Initialize application settings
     {
         // Provide a fallback for migration from PolyMC
-        m_settings.reset(new INISettingsObject({ BuildConfig.LAUNCHER_CONFIGFILE, "polymc.cfg", "multimc.cfg" }, this));
+        m_settings.reset(new INISettingsObject({ BuildConfig.LAUNCHER_CONFIGFILE, "12hr-launcher.cfg", "prismlauncher.cfg", "polymc.cfg", "multimc.cfg" }, this));
 
         // Theming
-        m_settings->registerSetting("IconTheme", QString());
-        m_settings->registerSetting("ApplicationTheme", QString());
+        // Not the names Prism Launcher uses: it can share the data folder, and does not know the Aura theme
+        m_settings->registerSetting("AuraIconTheme", "flat_white");
+        m_settings->registerSetting("AuraApplicationTheme", "aura");
         m_settings->registerSetting("BackgroundCat", QString("kitteh"));
 
         // Remembered state
@@ -816,6 +826,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("InstSortMode", "Name");
         m_settings->registerSetting("InstRenamingMode", "AskEverytime");
         m_settings->registerSetting("EditInstanceOnDoubleClick", false);
+        m_settings->registerSetting("AuraCheckUpdates", true);
         m_settings->registerSetting("SelectedInstance", QString());
 
         // Window state and geometry
@@ -1250,8 +1261,8 @@ bool Application::createSetupWizard()
                    !settings()->get("AutomaticJavaSwitch").toBool() && !settings()->get("UserAskedAboutAutomaticJavaDownload").toBool();
     bool languageRequired = settings()->get("Language").toString().isEmpty();
     bool pasteInterventionRequired = settings()->get("PastebinURL") != "";
-    bool validWidgets = m_themeManager->isValidApplicationTheme(settings()->get("ApplicationTheme").toString());
-    bool validIcons = m_themeManager->isValidIconTheme(settings()->get("IconTheme").toString());
+    bool validWidgets = m_themeManager->isValidApplicationTheme(settings()->get("AuraApplicationTheme").toString());
+    bool validIcons = m_themeManager->isValidIconTheme(settings()->get("AuraIconTheme").toString());
     bool login = !m_accounts->anyAccountIsValid() && (capabilities().testAnyFlags(Application::SupportsMSA));
     bool themeInterventionRequired = !validWidgets || !validIcons;
     bool wizardRequired = javaRequired || languageRequired || pasteInterventionRequired || themeInterventionRequired || askjava || login;
@@ -1266,7 +1277,7 @@ bool Application::createSetupWizard()
                 defaultIconTheme = darkMode ? "flat_white" : "flat";
             }
 
-            settings()->set("IconTheme", defaultIconTheme);
+            settings()->set("AuraIconTheme", defaultIconTheme);
         }
         if (!validWidgets) {
 #if defined(Q_OS_LINUX)
@@ -1276,7 +1287,7 @@ bool Application::createSetupWizard()
 
 #endif
 
-            settings()->set("ApplicationTheme", style);
+            settings()->set("AuraApplicationTheme", style);
         }
 
         m_themeManager->applyCurrentlySelectedTheme(true);
@@ -1690,7 +1701,6 @@ MainWindow* Application::showMainWindow(bool minimized)
         m_mainWindow->activateWindow();
     } else {
         m_mainWindow = new MainWindow();
-        m_mainWindow->restoreState(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowState").toString().toUtf8()));
         m_mainWindow->restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowGeometry").toString().toUtf8()));
 
         if (minimized) {

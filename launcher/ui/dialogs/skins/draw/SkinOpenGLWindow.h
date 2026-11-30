@@ -44,6 +44,8 @@ class SkinOpenGLWindow : public QOpenGLWindow, protected QOpenGLFunctions {
     void updateScene(SkinModel* skin);
     void updateCape(const QImage& cape);
     void setElytraVisible(bool visible);
+    /// Shown behind the skin, instead of the checkerboard
+    void setBackground(const QImage& image);
 
     static bool hasOpenGL();
 
@@ -81,5 +83,7 @@ class SkinOpenGLWindow : public QOpenGLWindow, protected QOpenGLFunctions {
     opengl::BoxGeometry* m_background = nullptr;
     QOpenGLTexture* m_backgroundTexture = nullptr;
     QColor m_baseColor;
+    QImage m_backgroundImage;
+    bool m_backgroundDirty = false;
     SkinProvider* m_parent = nullptr;
 };

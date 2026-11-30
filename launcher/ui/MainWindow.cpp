@@ -67,6 +67,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProgressDialog>
+#include <QScreen>
 #include <QShortcut>
 #include <QStatusBar>
 #include <QTextEdit>
@@ -94,6 +95,8 @@
 #include <updater/ExternalUpdater.h>
 #include "InstanceWindow.h"
 
+#include "ui/aura/AuraClient.h"
+#include "ui/aura/AuraShell.h"
 #include "ui/dialogs/AboutDialog.h"
 #include "ui/dialogs/CopyInstanceDialog.h"
 #include "ui/dialogs/CreateShortcutDialog.h"
@@ -130,6 +133,7 @@
 #include "KonamiCode.h"
 
 #include "InstanceCopyTask.h"
+#include "InstanceImportTask.h"
 #include "InstanceDirUpdate.h"
 
 #include "Json.h"
@@ -260,10 +264,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(ui->actionViewLog, &QAction::triggered, this, [] { APPLICATION->showLogWindow(); });
     }
 
-    // add the toolbar toggles to the view menu
-    ui->viewMenu->addAction(ui->instanceToolBar->toggleViewAction());
-    ui->viewMenu->addAction(ui->newsToolBar->toggleViewAction());
-
     updateThemeMenu();
     updateMainToolBar();
     // OSX magic.
@@ -302,6 +302,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
         connect(newsLabel, &QAbstractButton::clicked, this, &MainWindow::newsButtonClicked);
         connect(m_newsChecker.get(), &NewsChecker::newsLoaded, this, &MainWindow::updateNewsLabel);
+        connect(m_newsChecker.get(), &NewsChecker::newsLoadingFailed, this, &MainWindow::updateNews);
         updateNewsLabel();
     }
 
@@ -332,7 +333,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         view->setSourceOfGroupCollapseStatus(
             [](const QString& groupName) -> bool { return APPLICATION->instances()->isGroupCollapsed(groupName); });
         connect(view, &InstanceView::groupStateChanged, APPLICATION->instances(), &InstanceList::on_GroupStateChanged);
-        ui->horizontalLayout->addWidget(view);
     }
     // The cat background
     {
@@ -344,21 +344,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(APPLICATION, &Application::currentCatChanged, this, &MainWindow::onCatChanged);
     }
 
-    // Togglable status bar
-    {
-        bool statusBarVisible = APPLICATION->settings()->get("StatusBarVisible").toBool();
-        ui->actionToggleStatusBar->setChecked(statusBarVisible);
-        connect(ui->actionToggleStatusBar, &QAction::toggled, this, &MainWindow::setStatusBarVisibility);
-        setStatusBarVisibility(statusBarVisible);
-    }
+    createShell();
 
-    // Lock toolbars
-    {
-        bool toolbarsLocked = APPLICATION->settings()->get("ToolbarsLocked").toBool();
-        ui->actionLockToolbars->setChecked(toolbarsLocked);
-        connect(ui->actionLockToolbars, &QAction::toggled, this, &MainWindow::lockToolbars);
-        lockToolbars(toolbarsLocked);
-    }
     // start instance when double-clicked
     connect(view, &InstanceView::activated, this, &MainWindow::instanceActivated);
 
@@ -376,8 +363,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     m_statusLeft = new QLabel(tr("No instance selected"), this);
     m_statusCenter = new QLabel(tr("Total playtime: 0s"), this);
-    statusBar()->addPermanentWidget(m_statusLeft, 1);
-    statusBar()->addPermanentWidget(m_statusCenter, 0);
+    // The play page shows all of this
+    m_statusLeft->hide();
+    m_shell->addFooterWidget(m_statusCenter);
+    updateStatusCenter();
 
     // Add "manage accounts" button, right align
     QWidget* spacer = new QWidget();
@@ -480,25 +469,93 @@ MainWindow::~MainWindow() {}
 
 QMenu* MainWindow::createPopupMenu()
 {
-    QMenu* filteredMenu = QMainWindow::createPopupMenu();
-    filteredMenu->removeAction(ui->mainToolBar->toggleViewAction());
-
-    filteredMenu->addAction(ui->actionToggleStatusBar);
-    filteredMenu->addAction(ui->actionLockToolbars);
-
-    return filteredMenu;
+    // It would only list the toolbars, which are replaced by the shell
+    return nullptr;
 }
-void MainWindow::setStatusBarVisibility(bool state)
+
+void MainWindow::createShell()
 {
-    statusBar()->setVisible(state);
-    APPLICATION->settings()->set("StatusBarVisible", state);
+    setWindowFlag(Qt::FramelessWindowHint);
+    setMinimumSize(1140, 600);
+    // Leave some room for panels and borders the compositor does not tell us about
+    resize(QSize(1290, 861).boundedTo(screen()->availableSize() - QSize(60, 70)));
+
+    // The toolbars stay around for their actions, but are not shown
+    for (auto* bar : { static_cast<QWidget*>(ui->mainToolBar), static_cast<QWidget*>(ui->newsToolBar),
+                       static_cast<QWidget*>(ui->instanceToolBar), static_cast<QWidget*>(ui->statusBar) }) {
+        bar->hide();
+    }
+    ui->actionToggleStatusBar->setVisible(false);
+    ui->actionLockToolbars->setVisible(false);
+
+    auto* mainMenu = new QMenu(this);
+    for (auto* menu : { ui->fileMenu, ui->editMenu, ui->viewMenu, ui->foldersMenu, ui->accountsMenu, ui->helpMenu }) {
+        mainMenu->addMenu(menu);
+    }
+
+    // Shortcuts only work on actions of visible widgets
+    addActions({ ui->actionAddInstance, ui->actionLaunchInstance, ui->actionKillInstance, ui->actionEditInstance, ui->actionSettings,
+                 ui->actionCloseWindow, ui->actionUndoTrashInstance, ui->actionViewSelectedInstFolder });
+    // Deleting must not trigger while editing mods or text elsewhere in the window
+    for (auto* action : { ui->actionDeleteInstance, ui->actionCopyInstance, ui->actionExportInstance, ui->actionChangeInstGroup,
+                          ui->actionRenameInstance, ui->actionCreateInstanceShortcut }) {
+        action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+        view->addAction(action);
+    }
+
+    AuraShell::Actions actions;
+    actions.addInstance = ui->actionAddInstance;
+    actions.settings = ui->actionSettings;
+    actions.launch = ui->actionLaunchInstance;
+    actions.kill = ui->actionKillInstance;
+    actions.editInstance = ui->actionEditInstance;
+    actions.instanceFolder = ui->actionViewSelectedInstFolder;
+    actions.skins = ui->actionManageSkins;
+    actions.manageAccounts = ui->actionManageAccounts;
+    actions.moreNews = ui->actionMoreNews;
+    actions.repair = new QAction(this);
+    connect(actions.repair, &QAction::triggered, this, [this] {
+        const auto response = CustomMessageBox::selectable(this, tr("Repair Game"),
+                                                           tr("This clears the cached game metadata, so that it is downloaded again the next "
+                                                              "time you play. Worlds, mods and settings are kept."),
+                                                           QMessageBox::Question, QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+                                  ->exec();
+        if (response == QMessageBox::Yes) {
+            on_actionClearMetadata_triggered();
+        }
+    });
+    actions.licenses = ui->actionAbout;
+    actions.instanceActions = { ui->actionLaunchInstance,        ui->actionKillInstance,     ui->actionEditInstance,
+                                ui->actionChangeInstGroup,       ui->actionRenameInstance,   ui->actionChangeInstIcon,
+                                ui->actionViewSelectedInstFolder, ui->actionExportInstance,   ui->actionCopyInstance,
+                                ui->actionCreateInstanceShortcut, ui->actionDeleteInstance };
+    actions.mainMenu = mainMenu;
+    m_shell = new AuraShell(actions, view, ui->centralWidget);
+    ui->horizontalLayout->addWidget(m_shell);
+    connect(m_shell, &AuraShell::clientRequested, this, [this] {
+        auto* task = new InstanceImportTask(QUrl::fromLocalFile(Aura::clientPack()), true, this);
+        task->setName(tr("ECLIPSE Client %1").arg(Aura::clientGameVersion()));
+        task->setIcon("fabricmc");
+        instanceFromInstanceTask(task);
+    });
+    connect(m_shell, &AuraShell::instanceChosen, this, &MainWindow::setSelectedInstanceById);
+
+    connect(APPLICATION->instances(), &QAbstractItemModel::rowsInserted, m_shell, &AuraShell::updatePlayPage);
+    connect(APPLICATION->instances(), &QAbstractItemModel::rowsRemoved, m_shell, &AuraShell::updatePlayPage);
 }
-void MainWindow::lockToolbars(bool state)
+
+void MainWindow::updateNews()
 {
-    ui->mainToolBar->setMovable(!state);
-    ui->instanceToolBar->setMovable(!state);
-    ui->newsToolBar->setMovable(!state);
-    APPLICATION->settings()->set("ToolbarsLocked", state);
+    if (!m_shell) {
+        return;
+    }
+    QString message = tr("No news available.");
+    if (m_newsChecker->isLoadingNews()) {
+        message = tr("Loading news...");
+    } else if (!m_newsChecker->getLastLoadErrorMsg().isEmpty()) {
+        message = tr("The news could not be loaded.");
+    }
+    m_shell->setNews(m_newsChecker->getNewsEntries(), message);
 }
 
 void MainWindow::konamiTriggered()
@@ -597,7 +654,6 @@ void MainWindow::showInstanceContextMenu(const QPoint& pos)
 void MainWindow::updateMainToolBar()
 {
     ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
-    ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
 }
 
 void MainWindow::updateLaunchButton()
@@ -623,7 +679,7 @@ void MainWindow::updateThemeMenu()
 
     auto themes = APPLICATION->themeManager()->getValidApplicationThemes();
 
-    auto currentThemeID = APPLICATION->settings()->get("ApplicationTheme").toString();
+    auto currentThemeID = APPLICATION->settings()->get("AuraApplicationTheme").toString();
     for (auto* theme : themes) {
         auto* themeAction = new QAction(theme->name(), themeMenu);
 
@@ -633,7 +689,7 @@ void MainWindow::updateThemeMenu()
 
         connect(themeAction, &QAction::triggered, APPLICATION, [id = theme->id(), themeMenu]() {
             APPLICATION->themeManager()->setApplicationTheme(id);
-            APPLICATION->settings()->set("ApplicationTheme", id);
+            APPLICATION->settings()->set("AuraApplicationTheme", id);
             for (auto* a : themeMenu->actions()) {
                 a->setChecked(a->data().toString() == id);
             }
@@ -766,12 +822,14 @@ void MainWindow::defaultAccountChanged()
         } else {
             ui->actionAccountsButton->setIcon(face);
         }
+        m_shell->setAccount(account->displayName(), face);
         return;
     }
 
     // Set the icon to the "no account" icon.
     ui->actionAccountsButton->setIcon(QIcon::fromTheme("noaccount"));
     ui->actionAccountsButton->setText(tr("Accounts"));
+    m_shell->setAccount({}, {});
 }
 
 bool MainWindow::eventFilter(QObject* obj, QEvent* ev)
@@ -822,6 +880,7 @@ void MainWindow::updateNewsLabel()
             ui->actionMoreNews->setVisible(false);
         }
     }
+    updateNews();
 }
 
 void MainWindow::onCatToggled(bool state)
@@ -1419,9 +1478,6 @@ void MainWindow::globalSettingsClosed()
     updateThemeMenu();
     updateStatusCenter();
     updateCatState();
-    // This needs to be done to prevent UI elements disappearing in the event the config is changed
-    // but Prism Launcher exits abnormally, causing the window state to never be saved:
-    APPLICATION->settings()->set("MainWindowState", QString::fromUtf8(saveState().toBase64()));
     update();
 }
 
@@ -1431,6 +1487,8 @@ void MainWindow::on_actionEditInstance_triggered()
         return;
 
     if (m_selectedInstance->canEdit()) {
+        // Two editors for the same files would overwrite each other's changes
+        m_shell->leaveInstancePages();
         APPLICATION->showInstanceWindow(m_selectedInstance);
     } else {
         CustomMessageBox::selectable(this, tr("Instance not editable"),
@@ -1620,8 +1678,11 @@ void MainWindow::on_actionViewSelectedInstFolder_triggered()
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
-    // Save the window state and geometry.
-    APPLICATION->settings()->set("MainWindowState", QString::fromUtf8(saveState().toBase64()));
+    if (!m_shell->closeEmbedded(true)) {
+        event->ignore();
+        return;
+    }
+    // Save the window geometry.
     APPLICATION->settings()->set("MainWindowGeometry", QString::fromUtf8(saveGeometry().toBase64()));
     event->accept();
     emit isClosing();
@@ -1725,6 +1786,7 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
         updateInstanceToolIcon(m_selectedInstance->iconKey());
 
         updateLaunchButton();
+        m_shell->setInstance(m_selectedInstance);
 
         APPLICATION->settings()->set("SelectedInstance", m_selectedInstance->id());
 
@@ -1763,6 +1825,7 @@ void MainWindow::selectionBad()
     updateLaunchButton();
     m_nameLabel->setText(tr("No Instance Selected"));
     updateInstanceToolIcon("default");
+    m_shell->setInstance(nullptr);
 
     // ...and then see if we can enable the previously selected instance
     setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());

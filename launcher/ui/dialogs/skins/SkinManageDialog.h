@@ -61,7 +61,7 @@ class SkinManageDialog : public QDialog, public SkinProvider {
    private:
     void setupCapes();
 
-   private:
+   protected:
     MinecraftAccountPtr m_acct;
     Ui::SkinManageDialog* m_ui;
     SkinList m_list;

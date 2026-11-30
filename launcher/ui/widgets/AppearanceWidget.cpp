@@ -141,10 +141,10 @@ void AppearanceWidget::retranslateUi()
 void AppearanceWidget::applyIconTheme(int index)
 {
     auto settings = APPLICATION->settings();
-    auto originalIconTheme = settings->get("IconTheme").toString();
+    auto originalIconTheme = settings->get("AuraIconTheme").toString();
     auto newIconTheme = m_ui->iconsComboBox->itemData(index).toString();
     if (originalIconTheme != newIconTheme) {
-        settings->set("IconTheme", newIconTheme);
+        settings->set("AuraIconTheme", newIconTheme);
         APPLICATION->themeManager()->applyCurrentlySelectedTheme();
     }
 }
@@ -152,10 +152,10 @@ void AppearanceWidget::applyIconTheme(int index)
 void AppearanceWidget::applyWidgetTheme(int index)
 {
     auto settings = APPLICATION->settings();
-    auto originalAppTheme = settings->get("ApplicationTheme").toString();
+    auto originalAppTheme = settings->get("AuraApplicationTheme").toString();
     auto newAppTheme = m_ui->widgetStyleComboBox->itemData(index).toString();
     if (originalAppTheme != newAppTheme) {
-        settings->set("ApplicationTheme", newAppTheme);
+        settings->set("AuraApplicationTheme", newAppTheme);
         APPLICATION->themeManager()->applyCurrentlySelectedTheme();
     }
 
@@ -194,7 +194,7 @@ void AppearanceWidget::loadThemeSettings()
 
     SettingsObject* settings = APPLICATION->settings();
 
-    const QString currentIconTheme = settings->get("IconTheme").toString();
+    const QString currentIconTheme = settings->get("AuraIconTheme").toString();
     const auto iconThemes = APPLICATION->themeManager()->getValidIconThemes();
 
     {
@@ -211,7 +211,7 @@ void AppearanceWidget::loadThemeSettings()
         }
     }
 
-    const QString currentTheme = settings->get("ApplicationTheme").toString();
+    const QString currentTheme = settings->get("AuraApplicationTheme").toString();
     auto themes = APPLICATION->themeManager()->getValidApplicationThemes();
     for (int i = 0; i < themes.count(); ++i) {
         ITheme* theme = themes[i];

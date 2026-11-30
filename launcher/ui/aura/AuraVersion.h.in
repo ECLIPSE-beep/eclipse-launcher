@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+namespace Aura {
+inline constexpr const char* VERSION = "@ECLIPSE_VERSION@";
+/// The latest release, as the GitHub API describes it
+inline constexpr const char* UPDATE_URL = "@ECLIPSE_UPDATE_URL@";
+}  // namespace Aura

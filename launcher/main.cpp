@@ -56,10 +56,11 @@ int main(int argc, char* argv[])
     switch (app.status()) {
         case Application::StartingUp:
         case Application::Initialized: {
-            Q_INIT_RESOURCE(multimc);
+            Q_INIT_RESOURCE(aura);
+    Q_INIT_RESOURCE(multimc);
             Q_INIT_RESOURCE(backgrounds);
             Q_INIT_RESOURCE(documents);
-            Q_INIT_RESOURCE(prismlauncher);
+            Q_INIT_RESOURCE(eclipselauncher);
 
             Q_INIT_RESOURCE(pe_dark);
             Q_INIT_RESOURCE(pe_light);

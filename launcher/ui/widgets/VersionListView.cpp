@@ -135,7 +135,8 @@ void VersionListView::paintInfoLabel(QPaintEvent* event) const
     // calculate the rect for the overlay
     QPainter painter(viewport());
     painter.setRenderHint(QPainter::Antialiasing, true);
-    QFont font("sans", 20);
+    QFont font(this->font());
+    font.setPointSize(13);
     font.setBold(true);
 
     QRect bounds = viewport()->geometry();
@@ -143,9 +144,8 @@ void VersionListView::paintInfoLabel(QPaintEvent* event) const
     auto innerBounds = bounds;
     innerBounds.adjust(10, 10, -10, -10);
 
-    QColor background = QApplication::palette().color(QPalette::WindowText);
-    QColor foreground = QApplication::palette().color(QPalette::Base);
-    foreground.setAlpha(190);
+    QColor background = palette().color(QPalette::AlternateBase);
+    QColor foreground = palette().color(QPalette::Text);
     painter.setFont(font);
     auto fontMetrics = painter.fontMetrics();
     auto textRect = fontMetrics.boundingRect(innerBounds, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
