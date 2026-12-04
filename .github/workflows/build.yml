@@ -1,0 +1,103 @@
+name: Build
+
+# Compila o launcher no Linux e no Windows a cada push, a cada pull request
+# e quando alguém roda à mão pela aba Actions.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.artifact-name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            artifact-name: Linux
+          - os: windows-2022
+            artifact-name: Windows-MSVC
+            vcvars-arch: amd64
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      BUILD_TYPE: Release
+      QT_VERSION: 6.11.2
+      # Os pacotes do vcpkg ficam guardados aqui entre uma execução e outra
+      VCPKG_CACHE_DIR: ${{ github.workspace }}/.vcpkg-cache
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-dependencies
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          artifact-name: ${{ matrix.artifact-name }}
+          vcvars-arch: ${{ matrix.vcvars-arch }}
+          qt-version: ${{ env.QT_VERSION }}
+
+      - name: Restore vcpkg cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ env.VCPKG_CACHE_DIR }}
+          key: vcpkg-${{ matrix.artifact-name }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}-${{ github.sha }}
+          restore-keys: |
+            vcpkg-${{ matrix.artifact-name }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}-
+            vcpkg-${{ matrix.artifact-name }}-
+
+      - name: Configure
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            mkdir -p "$(cygpath -u "$VCPKG_CACHE_DIR")"
+          else
+            mkdir -p "$VCPKG_CACHE_DIR"
+          fi
+          export VCPKG_BINARY_SOURCES="clear;files,$VCPKG_CACHE_DIR,readwrite"
+          cmake --preset default \
+            -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" \
+            -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET" \
+            -D BUILD_TESTING=OFF \
+            -D ENABLE_LTO=OFF
+
+      - name: Build
+        run: |
+          cmake --build --preset default --config "$BUILD_TYPE"
+
+      - name: Install
+        run: |
+          cmake --install build --config "$BUILD_TYPE" --prefix install
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake --install build --config "$BUILD_TYPE" --prefix install --component portable
+          fi
+          find install -type f | sort
+
+      - name: Get short version
+        id: short-version
+        run: |
+          echo "version=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: eclipse-launcher-${{ steps.short-version.outputs.version }}-${{ matrix.artifact-name }}
+          path: install/
+          if-no-files-found: error
+          retention-days: 14
